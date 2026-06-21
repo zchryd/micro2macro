@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>micro ⟶ macro</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Martian+Mono:wght@100;300;400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#e8ecf4;
+    --ink-dim:rgba(232,236,244,.55);
+    --ink-faint:rgba(232,236,244,.30);
+    --accent:#9be8ff;
+    --hud-pad:clamp(18px,3.2vw,44px);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:#04050a}
+  body{
+    font-family:'Martian Mono',monospace;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    user-select:none;
+    cursor:crosshair;
+  }
+  canvas#view{position:fixed;inset:0;display:block}
+
+  /* ---------- atmosphere overlays ---------- */
+  .vignette{
+    position:fixed;inset:0;pointer-events:none;z-index:3;
+    background:radial-gradient(ellipse 120% 100% at 50% 48%, transparent 52%, rgba(0,0,5,.55) 100%);
+  }
+  .cinebar{
+    position:fixed;left:0;right:0;height:7.5vh;background:#000;
+    z-index:5;pointer-events:none;will-change:transform;
+  }
+  #cineTop{top:0;transform:translateY(-101%)}
+  #cineBot{bottom:0;transform:translateY(101%)}
+  .grain{
+    position:fixed;inset:-100px;pointer-events:none;z-index:4;opacity:.085;
+    mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    animation:grain 0.9s steps(4) infinite;
+  }
+  @keyframes grain{
+    0%{transform:translate(0,0)} 25%{transform:translate(-38px,22px)}
+    50%{transform:translate(24px,-30px)} 75%{transform:translate(-14px,-18px)} 100%{transform:translate(0,0)}
+  }
+
+  /* ---------- HUD ---------- */
+  .hud{position:fixed;z-index:6;pointer-events:none}
+
+  header.hud{
+    top:var(--hud-pad);left:var(--hud-pad);
+    animation:rise 1.4s .3s cubic-bezier(.2,.8,.2,1) both;
+  }
+  .title{
+    font-family:'Michroma',sans-serif;
+    font-size:clamp(15px,1.7vw,22px);
+    letter-spacing:.34em;
+    text-shadow:0 0 24px rgba(155,232,255,.35);
+    white-space:nowrap;
+  }
+  .title .arrow{color:var(--accent);padding:0 .35em;text-shadow:0 0 18px var(--accent)}
+  .subtitle{
+    margin-top:10px;font-size:clamp(8px,.72vw,10px);font-weight:300;
+    letter-spacing:.22em;color:var(--ink-dim);text-transform:uppercase;
+  }
+  .rule{width:64px;height:1px;background:linear-gradient(90deg,var(--accent),transparent);margin-top:14px;opacity:.7}
+
+  footer.hud{
+    left:var(--hud-pad);bottom:var(--hud-pad);
+    animation:rise 1.4s .55s cubic-bezier(.2,.8,.2,1) both;
+  }
+  #sceneName{
+    font-family:'Michroma',sans-serif;
+    font-size:clamp(26px,4.4vw,58px);
+    letter-spacing:.12em;line-height:1;
+    text-shadow:0 2px 40px rgba(0,0,0,.8),0 0 60px rgba(155,232,255,.18);
+    transition:none;
+  }
+  #sceneSub{
+    margin-top:12px;font-size:clamp(8px,.78vw,11px);font-weight:300;
+    letter-spacing:.28em;text-transform:uppercase;color:var(--ink-dim);
+  }
+  #scaleRead{
+    margin-top:22px;font-size:clamp(9px,.9vw,13px);font-weight:400;
+    letter-spacing:.14em;color:var(--ink);
+    padding:9px 14px;border:1px solid rgba(232,236,244,.16);
+    display:inline-block;background:rgba(4,6,12,.45);
+    backdrop-filter:blur(6px);
+  }
+  #scaleRead .lbl{color:var(--ink-faint);font-weight:100;letter-spacing:.2em;margin-right:.9em;font-size:.82em}
+
+  /* ---------- controls ---------- */
+  .controls{
+    top:var(--hud-pad);right:calc(var(--hud-pad) + 52px);
+    display:flex;gap:10px;pointer-events:auto;
+    animation:rise 1.4s .45s cubic-bezier(.2,.8,.2,1) both;
+  }
+  .controls button{
+    font-family:'Martian Mono',monospace;font-size:11px;font-weight:400;
+    color:var(--ink);background:rgba(8,10,18,.5);
+    border:1px solid rgba(232,236,244,.18);
+    width:46px;height:34px;cursor:pointer;letter-spacing:.05em;
+    backdrop-filter:blur(6px);
+    transition:border-color .25s,color .25s,box-shadow .25s;
+  }
+  .controls button:hover{border-color:var(--accent);color:var(--accent);box-shadow:0 0 18px rgba(155,232,255,.22)}
+
+  /* ---------- scale rail ---------- */
+  nav#rail{
+    position:fixed;right:var(--hud-pad);top:50%;transform:translateY(-50%);
+    height:52vh;z-index:6;pointer-events:auto;
+    display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;
+    animation:rise 1.4s .7s cubic-bezier(.2,.8,.2,1) both;
+  }
+  #rail::before{
+    content:"";position:absolute;right:3.5px;top:0;bottom:0;width:1px;
+    background:linear-gradient(180deg,transparent,rgba(232,236,244,.25) 12%,rgba(232,236,244,.25) 88%,transparent);
+  }
+  #railMarker{
+    position:absolute;right:0px;width:8px;height:8px;border-radius:50%;
+    background:var(--accent);box-shadow:0 0 12px var(--accent),0 0 30px rgba(155,232,255,.5);
+    transform:translateY(-50%);pointer-events:none;
+  }
+  .railStop{
+    position:relative;display:flex;align-items:center;gap:12px;
+    background:none;border:none;cursor:pointer;padding:2px 0;
+    color:var(--ink-faint);font-family:'Martian Mono',monospace;
+    font-size:8px;font-weight:300;letter-spacing:.26em;
+  }
+  .railStop .lab{opacity:0;transform:translateX(6px);transition:opacity .3s,transform .3s,color .3s}
+  .railStop:hover .lab,.railStop.active .lab{opacity:1;transform:none}
+  .railStop.active .lab{color:var(--accent)}
+  .railStop .tick{
+    width:7px;height:1px;background:rgba(232,236,244,.5);transition:background .3s,box-shadow .3s;
+  }
+  .railStop.active .tick{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+
+  .hint{
+    position:fixed;bottom:calc(var(--hud-pad) * .6);left:50%;transform:translateX(-50%);
+    z-index:6;pointer-events:none;
+    font-size:8.5px;font-weight:100;letter-spacing:.3em;text-transform:uppercase;
+    color:var(--ink-faint);white-space:nowrap;
+    animation:rise 1.4s .9s cubic-bezier(.2,.8,.2,1) both;
+  }
+  .hint b{color:var(--ink-dim);font-weight:400}
+
+  /* ---------- intro ---------- */
+  #intro{
+    position:fixed;inset:0;background:#04050a;z-index:10;pointer-events:none;
+    animation:introFade 2.4s .2s cubic-bezier(.4,0,.2,1) forwards;
+  }
+  @keyframes introFade{to{opacity:0;visibility:hidden}}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+  nav#rail{animation-name:riseRail}
+  @keyframes riseRail{from{opacity:0;transform:translateY(calc(-50% + 14px))}to{opacity:1;transform:translateY(-50%)}}
+
+  @media (max-width:760px){
+    .controls{right:var(--hud-pad);top:auto;bottom:calc(var(--hud-pad) + 4px)}
+    footer.hud{bottom:calc(var(--hud-pad) + 56px)}
+    .hint{display:none}
+    .railStop .lab{display:none}
+  }
+</style>
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <header class="hud">
+    <div class="title">MICRO<span class="arrow">⟶</span>MACRO</div>
+    <div class="subtitle">an infinite zoom across 37 orders of magnitude</div>
+    <div class="rule"></div>
+  </header>
+
+  <div class="hud controls">
+    <button id="playBtn" title="play / pause (space)">❚❚</button>
+    <button id="speedBtn" title="zoom speed">1×</button>
+  </div>
+
+  <footer class="hud">
+    <div id="sceneName">THE ATOM</div>
+    <div id="sceneSub">electron shells · 10⁻¹⁰ m</div>
+    <div id="scaleRead"><span class="lbl">FIELD OF VIEW</span><span id="scaleVal">1.0 × 10⁻¹⁰ m</span></div>
+  </footer>
+
+  <nav id="rail"><div id="railMarker"></div></nav>
+
+  <div class="hint"><b>scroll</b> scrub &nbsp;·&nbsp; <b>drag</b> scrub &nbsp;·&nbsp; <b>space</b> pause &nbsp;·&nbsp; <b>rail</b> jump</div>
+
+  <div id="cineTop" class="cinebar"></div>
+  <div id="cineBot" class="cinebar"></div>
+  <div class="vignette"></div>
+  <div class="grain"></div>
+  <div id="intro"></div>
+
+<script src="main.js"></script>
+</body>
+</html>

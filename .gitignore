@@ -1,0 +1,14 @@
+# dependencies
+node_modules/
+
+# dev / verification artifacts (headless-browser screenshots + scripts)
+.shots/
+
+# local editor / tooling config
+.claude/
+.vscode/
+.idea/
+
+# os cruft
+.DS_Store
+*.log
